@@ -1,0 +1,9 @@
+{
+  "name": "agy-bloom",
+  "displayName": "AGY 浮光花影",
+  "version": "1.0.0",
+  "description": "宋代工笔花鸟输入框氛围挂件，轻量独立插件",
+  "suggestedPrompts": [
+    "AGY 浮光花影如何开关动画？"
+  ]
+}
