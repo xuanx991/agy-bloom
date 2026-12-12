@@ -525,7 +525,7 @@
 
   function frame(now) {
     rafId = 0;
-    if (disposed || !enabled || document.hidden || motionQuery.matches || !target?.isConnected) return;
+    if (disposed || !enabled || document.hidden || !target?.isConnected) return;
     const dt = Math.min((now - prevTime) / 1000 || 0.016, 0.035);
     prevTime = now;
     elapsed += dt;
@@ -546,7 +546,7 @@
   }
 
   function start() {
-    if (!rafId && enabled && !disposed && !document.hidden && !motionQuery.matches && target?.isConnected) {
+    if (!rafId && enabled && !disposed && !document.hidden && target?.isConnected) {
       prevTime = performance.now();
       rafId = requestAnimationFrame(frame);
     }
@@ -703,9 +703,6 @@
         @keyframes songMistFlow {
           0% { opacity: 0.42; background-position: 0% 50%; transform: scaleY(0.9); }
           100% { opacity: 0.72; background-position: 100% 50%; transform: scaleY(1.1); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .song-branch, .song-mist { animation: none; }
         }
       </style>
       <canvas class="canvas" aria-hidden="true"></canvas>
@@ -874,7 +871,6 @@
     async mount() {
       window.addEventListener('resize', onResize, { passive: true });
       document.addEventListener('visibilitychange', onVis);
-      motionQuery.addEventListener('change', onMotion);
       await loadSprites();
       sync();
     },
@@ -891,7 +887,6 @@
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('visibilitychange', onVis);
-      motionQuery.removeEventListener('change', onMotion);
       host?.remove();
     },
   };
