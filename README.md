@@ -34,10 +34,3 @@ git clone --depth 1 https://github.com/xuanx991/agy-bloom.git "$env:USERPROFILE\
 ## 开关动画
 
 将鼠标悬停在输入框右上方的青瓦小亭附近（约 0.5 cm），即可选择「✓ 宋韵花鸟」或「关闭动画」。选择会自动保留。
-
-## Windows 用户必看（装完不显示 / 报错怎么办）
-
-1. **开启调试端口（最常见）**：Windows 版 Antigravity 默认直接双击图标启动时未开启 `DevToolsActivePort` 调试通道，挂件无法注入到输入框。
-   - 右键桌面上的 Antigravity 快捷方式 → **属性** → 在「目标(T)」栏最后面先加一个**空格**，再粘贴 `--remote-debugging-port=9222` → 点击确定。
-   - **完全退出 Antigravity 后，通过这个快捷方式重新打开**即可。
-2. **安装 Node.js**：如果后台提示找不到 `node` 或 `ELECTRON_RUN_AS_NODE` 相关报错，请先前往 [Node.js 官网](https://nodejs.org/) 下载并安装 **LTS 长期支持版**，装完后重启 Antigravity 即可。

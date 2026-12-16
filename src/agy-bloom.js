@@ -28,12 +28,17 @@
   const sprites = {};
   let spritesReady = false;
   let disposed = false;
-  let enabled = initialEnabled;
+  const MODE_KEY = 'agy_active_input_widget';
+  let activeMode = 'qingming';
   try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved === 'off') enabled = false;
-    if (saved === 'on') enabled = true;
+    const savedMode = localStorage.getItem(MODE_KEY);
+    if (savedMode) {
+      activeMode = savedMode;
+    } else {
+      localStorage.setItem(MODE_KEY, activeMode);
+    }
   } catch {}
+  let enabled = activeMode === 'bloom';
 
   let host = null;
   let shadow = null;
@@ -558,20 +563,44 @@
     if (clear && ctx) ctx.clearRect(0, 0, viewW, viewH);
   }
 
-  function renderMenu() {
-    if (!menu) return;
-    menu.innerHTML = `
-      <button class="opt${enabled ? ' active' : ''}" data-action="on" type="button">
-        <span class="dot">${enabled ? '✓' : ''}</span>宋韵花鸟
-      </button>
-      <button class="opt${!enabled ? ' active' : ''}" data-action="off" type="button">
-        <span class="dot">${!enabled ? '✓' : ''}</span>关闭动画
-      </button>`;
+  function registerWidget() {
+    const reg = (window.__AGY_WIDGET_REGISTRY__ = window.__AGY_WIDGET_REGISTRY__ || []);
+    if (!reg.some(item => item.id === 'bloom')) {
+      reg.push({ id: 'bloom', label: '宋韵花鸟', order: 10 });
+      window.dispatchEvent(new CustomEvent('agy-widget-registry-change'));
+    }
   }
 
-  function setEnabled(next) {
-    enabled = Boolean(next);
-    try { localStorage.setItem(storageKey, enabled ? 'on' : 'off'); } catch {}
+  function unregisterWidget() {
+    const reg = window.__AGY_WIDGET_REGISTRY__;
+    if (Array.isArray(reg)) {
+      const idx = reg.findIndex(item => item.id === 'bloom');
+      if (idx !== -1) {
+        reg.splice(idx, 1);
+        window.dispatchEvent(new CustomEvent('agy-widget-registry-change'));
+      }
+    }
+  }
+
+  function renderMenu() {
+    if (!menu) return;
+    const reg = Array.isArray(window.__AGY_WIDGET_REGISTRY__) && window.__AGY_WIDGET_REGISTRY__.length
+      ? [...window.__AGY_WIDGET_REGISTRY__].sort((a, b) => (a.order ?? 100) - (b.order ?? 100))
+      : [{ id: 'bloom', label: '宋韵花鸟', order: 10 }];
+    const opts = [...reg, { id: 'off', label: '关闭动画' }];
+    menu.innerHTML = opts.map(o => `
+      <button class="opt${activeMode === o.id ? ' active' : ''}" data-mode="${o.id}" type="button">
+        <span class="dot">${activeMode === o.id ? '✓' : ''}</span>${o.label}
+      </button>`).join('');
+  }
+
+  function applyMode(nextMode, broadcast = false) {
+    activeMode = nextMode || 'off';
+    enabled = activeMode === 'bloom';
+    try {
+      localStorage.setItem(MODE_KEY, activeMode);
+      localStorage.setItem(storageKey, enabled ? 'on' : 'off');
+    } catch {}
     if (host) host.classList.toggle('is-off', !enabled);
     renderMenu();
     if (enabled) {
@@ -580,6 +609,13 @@
     } else {
       stop(true);
     }
+    if (broadcast) {
+      window.dispatchEvent(new CustomEvent('agy-input-widget-change', { detail: activeMode }));
+    }
+  }
+
+  function setEnabled(next) {
+    applyMode(next ? 'bloom' : 'off', true);
   }
 
   function ensureHost() {
@@ -723,9 +759,9 @@
     menu = shadow.querySelector('.theme-menu');
 
     menu.addEventListener('click', e => {
-      const btn = e.target.closest('button[data-action]');
+      const btn = e.target.closest('button[data-mode]');
       if (!btn) return;
-      setEnabled(btn.dataset.action === 'on');
+      applyMode(btn.dataset.mode, true);
     });
 
     onPointerMove = e => {
@@ -826,6 +862,10 @@
   const onResize = () => { position(); };
   const onVis = () => { if (document.hidden) stop(false); else start(); };
   const onMotion = e => { if (e.matches) stop(false); else start(); };
+  const onModeChange = e => {
+    const m = e?.detail || (() => { try { return localStorage.getItem(MODE_KEY); } catch { return activeMode; } })();
+    if (m && m !== activeMode) applyMode(m, false);
+  };
 
   function sync() {
     if (disposed) return;
@@ -869,7 +909,11 @@
 
   return {
     async mount() {
+      registerWidget();
       window.addEventListener('resize', onResize, { passive: true });
+      window.addEventListener('agy-input-widget-change', onModeChange);
+      window.addEventListener('agy-widget-registry-change', renderMenu);
+      window.addEventListener('storage', onModeChange);
       document.addEventListener('visibilitychange', onVis);
       await loadSprites();
       sync();
@@ -881,10 +925,14 @@
     },
     dispose() {
       disposed = true;
+      unregisterWidget();
       stop(true);
       cancelAnimationFrame(fadeRaf);
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('agy-input-widget-change', onModeChange);
+      window.removeEventListener('agy-widget-registry-change', renderMenu);
+      window.removeEventListener('storage', onModeChange);
       window.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('visibilitychange', onVis);
       host?.remove();
