@@ -835,6 +835,22 @@
     if (!target || !decoration) return false;
     const r = target.getBoundingClientRect();
     if (!r.width || !r.height) return false;
+    const popups = document.querySelectorAll('[role="listbox"], [role="menu"], [role="dialog"], [data-radix-popper-content-wrapper], [data-floating-ui-portal]');
+    let popupBlocking = false;
+    for (let i = 0; i < popups.length; i++) {
+      const pRect = popups[i].getBoundingClientRect();
+      if (pRect.width > r.width * 0.55 && pRect.height > 20 && pRect.bottom > r.top - 260 && pRect.top < r.bottom) {
+        popupBlocking = true;
+        break;
+      }
+    }
+    if (popupBlocking) {
+      decoration.style.opacity = '0';
+      if (canvas) canvas.style.opacity = '0';
+      return true;
+    }
+    decoration.style.opacity = '';
+    if (canvas) canvas.style.opacity = '';
     boxRect = r;
     fallLeft = r.left;
     fallRight = r.right;
