@@ -835,13 +835,36 @@
     if (!target || !decoration) return false;
     const r = target.getBoundingClientRect();
     if (!r.width || !r.height) return false;
-    const popups = document.querySelectorAll('[role="listbox"], [role="menu"], [role="dialog"], [data-radix-popper-content-wrapper], [data-floating-ui-portal]');
+    const popups = document.querySelectorAll('[role="listbox"], [role="menu"], [role="dialog"], [role="alert"], [role="status"], [data-radix-popper-content-wrapper], [data-floating-ui-portal], [class*="alert" i], [class*="toast" i], [class*="banner" i], [class*="error" i]');
     let popupBlocking = false;
     for (let i = 0; i < popups.length; i++) {
       const pRect = popups[i].getBoundingClientRect();
       if (pRect.width > r.width * 0.55 && pRect.height > 20 && pRect.bottom > r.top - 260 && pRect.top < r.bottom) {
         popupBlocking = true;
         break;
+      }
+    }
+    if (!popupBlocking) {
+      let cur = target;
+      for (let d = 0; d < 5 && cur && !popupBlocking; d++, cur = cur.parentElement) {
+        const parent = cur.parentElement;
+        if (!parent) break;
+        const children = parent.children;
+        for (let i = 0; i < children.length; i++) {
+          const sib = children[i];
+          if (sib === cur || sib.contains(target) || sib === decoration || sib === canvas) continue;
+          const st = getComputedStyle(sib);
+          if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) <= 0.05) continue;
+          if (st.overflowY === 'auto' || st.overflowY === 'scroll') continue;
+          const sRect = sib.getBoundingClientRect();
+          if (sRect.width > r.width * 0.55 && sRect.height >= 28 && sRect.height <= 180 && sRect.bottom >= r.top - 48 && sRect.bottom <= r.top + 16) {
+            const txt = (sib.textContent || '').trim();
+            if (txt.length > 0 && txt.length < 260 && sib.querySelector('button') && sib.querySelector('svg')) {
+              popupBlocking = true;
+              break;
+            }
+          }
+        }
       }
     }
     if (popupBlocking) {
