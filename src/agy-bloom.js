@@ -1,4 +1,60 @@
 (() => {
+  const WIDGET_VERSION = '1.0.0';
+  const GITHUB_REPO = 'xuanx991/agy-bloom';
+  const DISMISS_KEY = 'agy_bloom_dismissed_version';
+
+  function compareVersions(a, b) {
+    const pa = String(a).replace(/^v/i, '').split('.').map(Number);
+    const pb = String(b).replace(/^v/i, '').split('.').map(Number);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const diff = (pa[i] || 0) - (pb[i] || 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  }
+
+  function isDismissedVersion(version) {
+    try { return localStorage.getItem(DISMISS_KEY) === String(version); } catch { return false; }
+  }
+
+  function dismissVersion(version) {
+    try { localStorage.setItem(DISMISS_KEY, String(version)); } catch {}
+  }
+
+  function fetchLatestVersion(onFound) {
+    fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.tag_name) {
+          const latest = String(data.tag_name).replace(/^v/i, '');
+          if (compareVersions(latest, WIDGET_VERSION) > 0) {
+            onFound(latest, data.html_url || `https://github.com/${GITHUB_REPO}/releases`);
+          }
+          return null;
+        }
+        return fetch(`https://raw.githubusercontent.com/${GITHUB_REPO}/main/plugin.json`).then((r) => (r.ok ? r.json() : null));
+      })
+      .then((pkg) => {
+        if (pkg && pkg.version) {
+          const latest = String(pkg.version).replace(/^v/i, '');
+          if (compareVersions(latest, WIDGET_VERSION) > 0) {
+            onFound(latest, `https://github.com/${GITHUB_REPO}`);
+          }
+        }
+      })
+      .catch(() => {});
+  }
+
+  function isDarkTheme() {
+    const bg = getComputedStyle(document.body).backgroundColor || '';
+    const m = bg.match(/\d+/g);
+    if (m && m.length >= 3) {
+      const lum = 0.299 * Number(m[0]) + 0.587 * Number(m[1]) + 0.114 * Number(m[2]);
+      return lum < 128;
+    }
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
   function create(options = {}) {
   const {
     hostId = 'agy-bloom',
@@ -870,10 +926,12 @@
     if (popupBlocking) {
       decoration.style.opacity = '0';
       if (canvas) canvas.style.opacity = '0';
+      syncUpdateUI(true);
       return true;
     }
     decoration.style.opacity = '';
     if (canvas) canvas.style.opacity = '';
+    syncUpdateUI(false);
     boxRect = r;
     fallLeft = r.left;
     fallRight = r.right;
@@ -946,6 +1004,118 @@
     start();
   }
 
+  let updateInfo = null;
+  let updatePill = null;
+  let menuUpdateLink = null;
+  let updateTimer = 0;
+
+  function syncUpdateUI(isOccluded = false) {
+    if (!decoration) return;
+    const canShow = Boolean(updateInfo && enabled && !isOccluded && host && host.style.display !== 'none');
+    const dismissed = updateInfo ? isDismissedVersion(updateInfo.version) : false;
+    if (canShow && !dismissed) {
+      if (!updatePill) {
+        const dark = isDarkTheme();
+        updatePill = document.createElement('div');
+        updatePill.className = 'agy-widget-update-pill';
+        updatePill.style.cssText = [
+          'position:absolute', 'top:-34px', 'right:16px', 'z-index:40',
+          'pointer-events:auto', 'display:inline-flex', 'align-items:center', 'gap:8px',
+          dark ? 'background:rgba(30,34,42,0.92)' : 'background:rgba(255,253,248,0.94)',
+          dark ? 'border:1px solid rgba(102,176,194,0.34)' : 'border:1px solid rgba(74,139,156,0.30)',
+          'padding:4px 6px 4px 11px', 'border-radius:999px',
+          'font-size:11.5px', 'line-height:1.2', 'white-space:nowrap',
+          'backdrop-filter:blur(12px)', '-webkit-backdrop-filter:blur(12px)',
+          dark ? 'box-shadow:0 6px 20px rgba(0,0,0,0.36)' : 'box-shadow:0 4px 16px rgba(30,38,46,0.08)'
+        ].join(';');
+
+        const label = document.createElement('span');
+        label.style.cssText = [
+          'display:inline-flex', 'align-items:center', 'gap:6px',
+          'font-weight:600',
+          dark ? 'color:#eef2f6' : 'color:#2c3036'
+        ].join(';');
+        const dotColor = dark ? '#66B0C2' : '#4A8B9C';
+        const dotRing = dark ? 'rgba(102,176,194,0.20)' : 'rgba(74,139,156,0.16)';
+        label.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${dotColor};box-shadow:0 0 0 3px ${dotRing};flex-shrink:0;"></span><span>有新版 v${updateInfo.version}</span>`;
+
+        const updateBtn = document.createElement('a');
+        updateBtn.href = updateInfo.url;
+        updateBtn.target = '_blank';
+        updateBtn.rel = 'noopener noreferrer';
+        updateBtn.textContent = '立即更新';
+        updateBtn.style.cssText = [
+          'display:inline-flex', 'align-items:center', 'justify-content:center',
+          'padding:3px 10px', 'border-radius:999px',
+          dark ? 'background:linear-gradient(135deg,#5AA6B8,#42899A)' : 'background:linear-gradient(135deg,#559BAE,#3F7D8E)',
+          'color:#ffffff', 'font-weight:600',
+          'text-decoration:none', 'cursor:pointer', 'transition:opacity 0.15s ease'
+        ].join(';');
+        updateBtn.addEventListener('mouseenter', () => { updateBtn.style.opacity = '0.88'; });
+        updateBtn.addEventListener('mouseleave', () => { updateBtn.style.opacity = '1'; });
+
+        const laterBtn = document.createElement('button');
+        laterBtn.type = 'button';
+        laterBtn.title = '稍后提醒（收进悬停菜单）';
+        laterBtn.textContent = '稍后更新';
+        laterBtn.style.cssText = [
+          'border:none', 'display:inline-flex', 'align-items:center', 'justify-content:center',
+          'padding:3px 10px', 'border-radius:999px',
+          dark ? 'background:rgba(255,255,255,0.08)' : 'background:rgba(30,38,46,0.06)',
+          dark ? 'color:#aeb7c4' : 'color:#5b6470',
+          'font-size:11.5px', 'font-weight:500', 'cursor:pointer', 'transition:opacity 0.15s ease'
+        ].join(';');
+        laterBtn.addEventListener('mouseenter', () => { laterBtn.style.opacity = '0.82'; });
+        laterBtn.addEventListener('mouseleave', () => { laterBtn.style.opacity = '1'; });
+        laterBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dismissVersion(updateInfo.version);
+          syncUpdateUI(isOccluded);
+        });
+
+        updatePill.appendChild(label);
+        updatePill.appendChild(updateBtn);
+        updatePill.appendChild(laterBtn);
+        decoration.appendChild(updatePill);
+      }
+      updatePill.style.display = 'inline-flex';
+    } else if (updatePill) {
+      updatePill.style.display = 'none';
+    }
+
+    if (menu) {
+      if (canShow && dismissed) {
+        if (!menuUpdateLink) {
+          menuUpdateLink = document.createElement('a');
+          menuUpdateLink.href = updateInfo.url;
+          menuUpdateLink.target = '_blank';
+          menuUpdateLink.rel = 'noopener noreferrer';
+          menuUpdateLink.style.cssText = [
+            'display:inline-flex', 'align-items:center', 'gap:4px', 'margin-left:6px',
+            'padding:2px 7px', 'border-radius:999px', 'background:rgba(102,176,194,0.18)',
+            'color:#8dd0e0', 'font-size:10.5px', 'font-weight:600', 'text-decoration:none'
+          ].join(';');
+          menuUpdateLink.innerHTML = `<span style="width:5px;height:5px;border-radius:50%;background:#66B0C2;"></span><span>有新版 v${updateInfo.version}</span>`;
+          menuUpdateLink.addEventListener('click', (e) => e.stopPropagation());
+        }
+        if (!menu.contains(menuUpdateLink)) menu.appendChild(menuUpdateLink);
+      } else if (menuUpdateLink && menu.contains(menuUpdateLink)) {
+        menuUpdateLink.remove();
+      }
+    }
+  }
+
+  const checkForUpdates = () => {
+    if (document.hidden) return;
+    fetchLatestVersion((latest, url) => {
+      if (!updateInfo || updateInfo.version !== latest) {
+        updateInfo = { version: latest, url };
+        syncUpdateUI(false);
+      }
+    });
+  };
+
   return {
     async mount() {
       registerWidget();
@@ -956,6 +1126,8 @@
       document.addEventListener('visibilitychange', onVis);
       await loadSprites();
       sync();
+      checkForUpdates();
+      updateTimer = window.setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
     },
     sync,
     setEnabled,
@@ -964,6 +1136,7 @@
     },
     dispose() {
       disposed = true;
+      clearInterval(updateTimer);
       unregisterWidget();
       stop(true);
       cancelAnimationFrame(fadeRaf);
