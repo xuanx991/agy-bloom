@@ -1,5 +1,5 @@
 (() => {
-  const WIDGET_VERSION = '1.0.0';
+  const WIDGET_VERSION = '1.0.1';
   const GITHUB_REPO = 'xuanx991/agy-bloom';
   const DISMISS_KEY = 'agy_bloom_dismissed_version';
 
