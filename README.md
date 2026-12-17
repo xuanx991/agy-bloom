@@ -44,6 +44,7 @@ Hover your mouse near the blue-tile pavilion at the top-right of the input box (
 
 ### Changelog
 
+* **Fix Standalone Default Display & Persistent Selection**: Added local preference persistence (`~/.gemini/config/agy-widget-active.json`) so restarting Antigravity stays on your last selected widget, and fixed an issue where standalone installations did not display by default on first launch.
 * **Smart Popup Avoidance**: Optimized stacking order so the widget automatically fades out when wide `/` or `@` menus appear, while keeping animations running for compact menus like `+`.
 
 ---
@@ -86,5 +87,6 @@ git clone --depth 1 https://github.com/xuanx991/agy-bloom.git "$env:USERPROFILE\
 
 ### 更新日志
 
+* **修复单装默认显示与重启记忆**：新增本地持久化记忆（`~/.gemini/config/agy-widget-active.json`），退出重启 Antigravity 后稳稳停留在上次选中的挂件；同时修复单独安装本挂件时首次打开不默认显示的问题。
 * **优化提示横幅精准避让**：新增输入框同级独立提示横幅（如 `Invalid Media` 警告条）精准避让，避免挂件遮挡提示信息且不误伤正常对话滚动视图。
 * **二级弹窗智能避让**：优化层叠顺序，输入 `/` 或 `@` 弹出宽幅菜单时挂件自动淡出让位不遮挡；点击 `+` 号等小菜单时动画保持正常播放。

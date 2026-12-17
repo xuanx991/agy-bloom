@@ -29,7 +29,7 @@
   let spritesReady = false;
   let disposed = false;
   const MODE_KEY = 'agy_active_input_widget';
-  let activeMode = 'qingming';
+  let activeMode = 'bloom';
   try {
     const savedMode = localStorage.getItem(MODE_KEY);
     if (savedMode) {
