@@ -855,7 +855,7 @@
   }
 
   function findTarget() {
-    const excluded = '[data-side-panel-composer], [data-testid="side-question-tab-content"], [data-testid="subagent-tab-composer"], [data-testid="voice-dock-composer"]';
+    const excluded = '[role="dialog"], [data-side-panel-composer], [data-testid="side-question-tab-content"], [data-testid="subagent-tab-composer"], [data-testid="voice-dock-composer"]';
     for (const input of document.querySelectorAll(targetSelector)) {
       if (input.closest(excluded)) continue;
       const inputRect = input.getBoundingClientRect();
